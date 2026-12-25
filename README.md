@@ -1,6 +1,6 @@
 # DEOMRL: Dynamic-Environment Offline Multi-Objective Reinforcement Learning
 
-Official implementation of **DEOMRL** for the paper *"Offline Multi-Objective Reinforcement Learning in Dynamic Environments"*.
+Official implementation of **DEOMRL** for the paper *"Dynamic-Environment Offline Multi-Objective Reinforcement Learning via Aligned Dynamics Representation"*.
 
 DEOMRL couples a masked mean history encoder with a preference-conditioned multi-objective implicit Q-learning (MO-IQL) controller under strict gradient isolation. The history encoder is updated exclusively by three complementary representation objectives:
 
