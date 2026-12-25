@@ -1,4 +1,4 @@
-"""Networks for the unified offline multi-objective RL framework."""
+"""Networks for DEOMRL (Dynamic-Environment Offline Multi-Objective RL)."""
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -208,7 +208,7 @@ class UnifiedOfflineMORL(nn.Module):
 
 
 class ResponseModel(UnifiedOfflineMORL):
-    """Unified model with a response decoder for query transitions."""
+    """DEOMRL model with a masked history encoder, MO-IQL controller, and response decoder."""
 
     def __init__(self, **config):
         super().__init__(**config)
@@ -218,3 +218,6 @@ class ResponseModel(UnifiedOfflineMORL):
             self.obs_dim + self.reward_dim,
             hidden_dim,
         )
+
+
+DEOMRLModel = ResponseModel

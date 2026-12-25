@@ -1,4 +1,4 @@
-"""Training objectives for the unified offline multi-objective RL framework.
+"""Training objectives for DEOMRL (Dynamic-Environment Offline Multi-Objective RL).
 
 The learner combines a preference-conditioned MO-IQL controller with three
 representation objectives for the history encoder:
@@ -262,3 +262,6 @@ class ResponseLearner:
         self.update_count = int(state["update_count"])
         for name, optimizer_state in state["optimizers"].items():
             self.optimizers[name].load_state_dict(optimizer_state)
+
+
+DEOMRLLearner = ResponseLearner

@@ -32,8 +32,6 @@ DOMAINS = {
                    gamma=0.99, horizon=1000, reference=[-100.0, -100.0, -100.0]),
     "humanoid": dict(env_id="MOHumanoidDR-v5", reward_dim=2, discrete=False,
                      gamma=0.99, horizon=1000, reference=[-100.0, -100.0]),
-    "lavagrid": dict(env_id="MOLavaGridDR-v0", reward_dim=2, discrete=True,
-                     gamma=0.995, horizon=256, reference=[-1000.0, -500.0]),
     "lunarlander": dict(env_id="MOLunarLanderDR-v0", reward_dim=4, discrete=True,
                         gamma=0.99, horizon=1000, reference=[-101.0, -1001.0, -101.0, -101.0]),
 }

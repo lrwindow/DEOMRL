@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 import torch
 
-from DEOMRL import ResponseLearner, ResponseModel, UnifiedOfflineMORL
+from DEOMRL import DEOMRLLearner, DEOMRLModel, ResponseLearner, ResponseModel, UnifiedOfflineMORL
 from DEOMRL.learner import default_auxiliary_preferences
 
 
@@ -160,6 +160,22 @@ class LearnerTests(unittest.TestCase):
             self.assertTrue(any(not torch.equal(a, b) for a, b in
                                 zip(before, model.encoder.parameters())))
             self.assertEqual(learner.update_count, 1)
+
+    def test_aliases_and_ablation_arms(self):
+        self.assertIs(DEOMRLModel, ResponseModel)
+        self.assertIs(DEOMRLLearner, ResponseLearner)
+        config = dict(obs_dim=5, action_dim=3, reward_dim=2, discrete=False,
+                      hidden_dim=16, latent_dim=8, context_len=4)
+        batch = _batch(config, discrete=False, seed=11)
+        for weights in (
+            dict(prediction_weight=0.0, alignment_weight=0.1, value_weight=0.1),
+            dict(prediction_weight=1.0, alignment_weight=0.0, value_weight=0.1),
+            dict(prediction_weight=1.0, alignment_weight=0.1, value_weight=0.0),
+        ):
+            model = DEOMRLModel(**config)
+            learner = DEOMRLLearner(model, value_warmup=0, value_ramp_end=1, **weights)
+            metrics = learner.update(batch)
+            self.assertTrue(all(np.isfinite(v) for v in metrics.values()))
 
 
 if __name__ == "__main__":

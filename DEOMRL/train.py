@@ -1,4 +1,4 @@
-"""Train the unified offline multi-objective RL policy on an offline dataset."""
+"""Train DEOMRL (Dynamic-Environment Offline Multi-Objective RL) on an offline dataset."""
 from __future__ import annotations
 
 import argparse

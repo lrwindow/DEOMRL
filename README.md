@@ -1,38 +1,30 @@
-# DEOMRL: Unified Offline Multi-Objective Reinforcement Learning
+# DEOMRL: Dynamic-Environment Offline Multi-Objective Reinforcement Learning
 
-Implementation of a unified framework for offline multi-objective reinforcement
-learning under changing environment dynamics. A preference-conditioned
-multi-objective IQL controller is coupled with a history encoder trained by
-three objectives:
+Official implementation of **DEOMRL** for the paper *"Offline Multi-Objective Reinforcement Learning in Dynamic Environments"*.
 
-1. **Response prediction** — a shared encoder maps histories of completed
-   transitions to a latent representation; a response decoder predicts the
-   next-state delta and vector reward of a real query transition from two
-   histories of the same configuration.
-2. **Cross-preference alignment** — conditional MMD aligns the two history
-   representation groups within each configuration.
-3. **Multi-preference value preservation** — temporal-difference value targets
-   under a set of auxiliary preferences constrain the encoder through frozen
-   critics.
+DEOMRL couples a masked mean history encoder with a preference-conditioned multi-objective implicit Q-learning (MO-IQL) controller under strict gradient isolation. The history encoder is updated exclusively by three complementary representation objectives:
 
-Control updates use the history representation as an input; the encoder is
-updated by the representation objectives only.
+1. **Response prediction ($\mathcal{L}_{\mathrm{pred}}$)** — a shared encoder maps causal histories of completed transitions to latent dynamics embeddings $z^{(1)}, z^{(2)}$; a response decoder $D_\xi$ predicts the state delta and vector reward of an independent query transition from the same configuration using a Huber loss.
+2. **Within-configuration cross-preference alignment ($\mathcal{L}_{\mathrm{align}}$)** — conditional RBF maximum mean discrepancy (MMD) aligns the two cross-preference embedding distributions within each configuration to suppress behavioral distribution bias.
+3. **Multi-preference value preservation ($\mathcal{L}_{\mathrm{mo}}$)** — temporal-difference value targets evaluated under an auxiliary preference set backpropagate long-horizon decision signals into the encoder through frozen twin critics (linearly ramped over 20k–60k updates).
 
-## Layout
+Routine MO-IQL control updates ($\mathcal{L}_V, \mathcal{L}_Q, \mathcal{L}_\pi$) receive stop-gradient embeddings $\operatorname{sg}(z)$, and test-time evaluation keeps all network parameters frozen while rolling the history online from the policy's own transitions.
+
+## Repository Layout
 
 | Path | Description |
 | --- | --- |
-| `DEOMRL/models.py` | `UnifiedOfflineMORL` (history encoder, actor, twin Q, state value) and `ResponseModel` (adds the response decoder) |
-| `DEOMRL/learner.py` | `ResponseLearner`: the three representation losses and the MO-IQL control update |
-| `DEOMRL/data.py` | `OfflineSource`: balanced sampler, context builder and query-pair sampling |
-| `DEOMRL/dataset.py` | Memory-mapped reader for the offline dataset layout |
-| `DEOMRL/evaluation.py` | Frozen evaluation on MORL-GB configurations: NHGR, EUGR, HV, NHV, EUM, sparsity, cardinality |
-| `DEOMRL/envs.py` | Registration helper for the MORL-GB environments |
-| `DEOMRL/weights.py` | Riesz s-energy preference weights |
-| `DEOMRL/train.py` | Training entry point |
-| `tests/test_framework.py` | CPU smoke tests with synthetic batches |
+| `DEOMRL/models.py` | `ContextEncoder`, `UnifiedOfflineMORL`, `ResponseModel` (`DEOMRLModel`) |
+| `DEOMRL/learner.py` | `ResponseLearner` (`DEOMRLLearner`): the three representation objectives and gradient-isolated MO-IQL updates |
+| `DEOMRL/data.py` | `OfflineSource`: balanced configuration/preference sampler, causal history builder, and cross-preference query pairing |
+| `DEOMRL/dataset.py` | Memory-mapped reader for the `v3` / `v3.1` offline dataset layout |
+| `DEOMRL/evaluation.py` | Frozen-parameter evaluation on MORL-GB test configurations (HV, NHV, NHGR, EUGR, SP, cardinality) |
+| `DEOMRL/envs.py` | Environment registration helper for the MORL-GB benchmarks |
+| `DEOMRL/weights.py` | Riesz s-energy preference weight generator |
+| `DEOMRL/train.py` | CLI entry point for training and ablations |
+| `tests/test_framework.py` | CPU unit tests covering padding invariance, gradient isolation, ablations, and continuous/discrete action spaces |
 
-## Setup
+## Installation
 
 Requires Python 3.10+.
 
@@ -40,24 +32,20 @@ Requires Python 3.10+.
 pip install -r requirements.txt
 ```
 
-The multi-objective benchmark environments (`MOHalfCheetahDR-v5`,
-`MOHopperDR-v5`, `MOHumanoidDR-v5`, `MOLunarLanderDR-v0`) and the official
-evaluation reference data are provided by
-[MORL-GB](https://github.com/JaydenTeoh/MORL-Generalization). Clone MORL-GB and
-point `MORL_GB_ROOT` to its checkout:
+The four benchmark environments evaluated in the paper (`MOHopperDR-v5`, `MOHumanoidDR-v5`, `MOHalfCheetahDR-v5`, `MOLunarLanderDR-v0`) and the official normalization/specialist reference files are provided by [MORL-GB](https://github.com/JaydenTeoh/MORL-Generalization). Clone MORL-GB and set `MORL_GB_ROOT`:
 
 ```bash
 export MORL_GB_ROOT=/path/to/MORL-GB
 ```
 
-- Environments are registered through `$MORL_GB_ROOT/envs/register_envs.py`.
-- Reference files are read from `$MORL_GB_ROOT/experiments/plotting/data`
-  (`minmax_values/` and `scores/`). Set `MORL_GB_REFERENCE_DIR` to override
-  this location.
+- Environments are registered via `$MORL_GB_ROOT/envs/register_envs.py`.
+- Official reference files are loaded from `$MORL_GB_ROOT/experiments/plotting/data` (`minmax_values/` and `scores/`). Set `MORL_GB_REFERENCE_DIR` to override this path.
 
-## Dataset
+## Dataset Protocol & Layout
 
-`OfflineSource` reads an offline dataset directory with the v3 / v3.1 layout:
+Because the full four-domain offline datasets total ~17.8 GB (Hopper ~2.0 GB, Humanoid ~12.4 GB, HalfCheetah ~3.0 GB, LunarLander ~0.4 GB), raw transition arrays are not stored in this Git repository. Datasets are collected from the publicly available MORL-GB benchmark using pre-trained MORL/D-SB+PSA policy populations across 400 training configurations × 7 main collection preferences (2,800 episodes per domain), with normalization statistics (`obs_mu`, `obs_sd`, `reward_multiplier`) fitted strictly on training-split main-preference rows (`split_id == 0`, `preference_group == 0`). Full offline datasets are available from the corresponding author upon reasonable request.
+
+`OfflineSource` expects the following `v3` / `v3.1` directory layout:
 
 ```text
 <data-root>/
@@ -83,66 +71,67 @@ export MORL_GB_ROOT=/path/to/MORL-GB
     └── split_id.npy
 ```
 
-`stats.json` contains the training statistics `obs_mu`, `obs_sd` and
-`reward_multiplier`. Training uses main-preference episodes of the training
-configuration split (`split_id == 0`, `preference_group == 0`).
+## Training & Ablations
 
-## Training
+### Full DEOMRL
 
 ```bash
 python -m DEOMRL.train \
-    --data-root /path/to/data_halfcheetah_sb_dr_v3 \
-    --output-dir runs/halfcheetah \
+    --data-root /path/to/data_hopper_dr_v31 \
+    --output-dir runs/hopper_s42 \
     --updates 100000 \
+    --seed 42 \
     --context-len 256 \
     --device cuda
 ```
 
-Default hyperparameters:
+### Component Ablations (Paper Section 5.4)
 
-| Parameter | Value |
-| --- | --- |
-| Representation dim `D_z` | 32 |
-| Hidden width | 256 |
-| History window `H` | 256 |
-| Batch size | 256 |
-| Configurations per batch | 8 |
-| Queries per configuration | 8 |
-| Loss weights (response / alignment / value) | 1.0 / 0.1 / 0.1 |
-| Value weight ramp | 20k → 60k updates |
-| Discount `gamma` | 0.99 |
-| Expectile `tau` | 0.7 |
-| AWR temperature / cap | 3.0 / 100.0 |
-| Target smoothing | 0.005 |
-| Optimizer / learning rate | Adam / 3e-4 |
-| Gradient norm clip | 10.0 |
+```bash
+# w/o Response Prediction
+python -m DEOMRL.train --data-root <DATA> --output-dir runs/ablation_no_pred --prediction-weight 0.0
+
+# w/o Cross-Preference Alignment
+python -m DEOMRL.train --data-root <DATA> --output-dir runs/ablation_no_align --alignment-weight 0.0
+
+# w/o Multi-Preference Value Preservation
+python -m DEOMRL.train --data-root <DATA> --output-dir runs/ablation_no_value --value-weight 0.0
+```
+
+### Default Hyperparameters (Matches Table 2 of the Paper)
+
+| Parameter | Symbol | Value |
+| --- | --- | --- |
+| History window | $H$ | 256 |
+| Latent dimension | $D_z$ | 32 |
+| MLP hidden layers | — | 2 layers × 256 units, ReLU |
+| Control batch / configs / query pairs | — | 256 / 8 / 64 (8 per config) |
+| Loss weights (prediction / alignment / value) | — | 1.0 / 0.1 / 0.1 |
+| Value preservation weight ramp | $\lambda_{\mathrm{mo}}(n)$ | 0 (0–20k) → linear to 0.1 (20k–60k) → 0.1 (>60k) |
+| Discount / expectile | $\gamma$ / $\tau$ | 0.99 / 0.7 |
+| AWR temperature / weight cap | $\beta$ / $\omega_{\max}$ | 3.0 / 100.0 |
+| Target EMA smoothing | — | 0.005 |
+| Optimizer / learning rate / grad clip | — | Adam / 3e-4 / 10.0 |
+| Offline updates / training seeds | $N$ | 100,000 / 3 seeds |
 
 Outputs written to `--output-dir`:
-
-- `model_<step>.pt` — evaluation checkpoint (`model`, `response_decoder`,
-  `model_config`, `source_manifest`, `update`), saved at `--eval-steps` and at
-  the final update
-- `latest.pt` — resumable training state, saved every `--checkpoint-every`
-  updates (use `--resume` to continue)
+- `model_<step>.pt` — frozen evaluation checkpoints (always saved at the final update and any `--eval-steps`)
+- `latest.pt` — resumable training state saved every `--checkpoint-every` updates (resume with `--resume`)
 - `losses.jsonl` — training diagnostics logged every `--log-every` updates
-- `protocol.json` — training configuration
+- `protocol.json` — complete training configuration manifest
 
-## Evaluation
+## Frozen-Parameter Evaluation
 
 ```bash
 python -m DEOMRL.evaluation \
-    --checkpoint runs/halfcheetah/model_100000.pt \
-    --out runs/halfcheetah/eval_100000 \
+    --checkpoint runs/hopper_s42/model_100000.pt \
+    --out runs/hopper_s42/eval_100000 \
+    --n-preferences 100 \
+    --eval-seeds 101 202 303 \
     --device cpu
 ```
 
-Optional arguments: `--env-ids` (subset of named test configurations),
-`--n-preferences` (default 100), `--eval-seeds` (default 101 202 303),
-`--max-steps`, `--reference-dir`.
-
-The evaluation reports NHGR, EUGR, normalized HV, raw HV, EUM, sparsity and
-front cardinality in `summary.json`, together with per-configuration files and
-front plots.
+The evaluation reports HV, NHV, NHGR, EUGR, SP, and front cardinality in `summary.json`, together with per-configuration metrics and Pareto front plots.
 
 ## Tests
 

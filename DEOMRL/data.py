@@ -1,4 +1,4 @@
-"""Offline data sampling for the unified framework.
+"""Offline data sampling for DEOMRL.
 
 Contexts are built from completed transitions of the same episode and
 configuration.  Configuration labels and collection preferences are used for
@@ -21,7 +21,6 @@ ENV_ID_TO_DOMAIN = {
     "MOHopperDR-v5": "hopper",
     "MOHumanoidDR-v5": "humanoid",
     "MOLunarLanderDR-v0": "lunarlander",
-    "MOLavaGridDR-v0": "lavagrid",
 }
 
 
@@ -63,7 +62,7 @@ class OfflineSource:
         self.obs_mu = np.asarray(ds.obs_mu, dtype=np.float32)
         self.obs_sd = np.asarray(ds.obs_sd, dtype=np.float32)
         self.reward_multiplier = float(ds.reward_multiplier)
-        self.discrete = not env.get("continuous", self.domain != "lavagrid")
+        self.discrete = not env.get("continuous", self.domain != "lunarlander")
         self.obs_dim = int(env["obs_dim"])
         self.reward_dim = int(env["reward_dim"])
         self.action_dim = int(env["action_n"] if self.discrete else env["action_dim"])
